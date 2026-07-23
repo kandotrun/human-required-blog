@@ -4,10 +4,13 @@ const LEGACY_HOST = "human-required-blog.ninomiya.run";
 const CANONICAL_HOST = "human-required-blog.2-38.com";
 
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.hostname.toLowerCase() !== LEGACY_HOST) return NextResponse.next();
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",", 1)[0]?.trim();
+  const hostname = (forwardedHost || request.headers.get("host") || request.nextUrl.hostname)
+    .split(":", 1)[0]
+    .toLowerCase();
 
-  const destination = request.nextUrl.clone();
-  destination.protocol = "https:";
-  destination.host = CANONICAL_HOST;
+  if (hostname !== LEGACY_HOST) return NextResponse.next();
+
+  const destination = new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, `https://${CANONICAL_HOST}`);
   return NextResponse.redirect(destination, 308);
 }
